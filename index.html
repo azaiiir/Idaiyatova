@@ -1,0 +1,991 @@
+html
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Асық Ату — Ұлттық Ойын</title>
+    <style>
+        /* Басты стильдер және қазақы түстер палитрасы (алтын, қою көк, ою-өрнек реңктері) */
+        :root {
+            --primary: #cda250;
+            --primary-dark: #aa8130;
+            --secondary: #0f2a4a;
+            --bg-light: #f7f4eb;
+            --text-dark: #2c2519;
+            --gold: #ffd700;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--secondary);
+            color: var(--text-dark);
+        }
+
+        /* Ойынның басты контейнері */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            /* SVG арқылы жасалған ұлттық ою-өрнекті фон */
+            background-color: #0f2a4a;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 0 C45 15, 35 25, 40 40 C35 25, 45 15, 40 0 Z M40 80 C45 65, 35 55, 40 40 C35 55, 45 65, 40 80 Z M0 40 C15 45, 25 35, 40 40 C25 35, 15 45, 0 40 Z M80 40 C65 45, 55 35, 40 40 C55 35, 65 45, 80 40 Z' fill='%23193e68' fill-opacity='0.4'/%3E%3C/svg%3E");
+        }
+
+        /* Жоғарғы ақпараттық панель */
+        header {
+            background: rgba(15, 42, 74, 0.85);
+            border-bottom: 3px solid var(--primary);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            color: #fff;
+        }
+
+        .player-turn {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--gold);
+            padding: 5px 15px;
+            border: 2px solid var(--primary);
+            border-radius: 20px;
+            background: rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+
+        .scores-wrapper {
+            display: flex;
+            gap: 20px;
+        }
+
+        .score-box {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px 15px;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+            font-size: 0.9rem;
+        }
+
+        .score-box span {
+            font-weight: bold;
+            color: var(--gold);
+            font-size: 1.1rem;
+        }
+
+        .game-stats {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .stat-item {
+            font-size: 0.95rem;
+        }
+        .stat-item span {
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        /* Canvas (Ойын алаңы) */
+        canvas {
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: crosshair;
+        }
+
+        /* Ату күшін көрсететін индикатор */
+        #power-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            border: 1px solid var(--primary);
+            z-index: 5;
+        }
+
+        /* Оқиғалар мен нәтижелер хабарламасы */
+        #notification {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(205, 162, 80, 0.95);
+            color: var(--secondary);
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 1.4rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+            z-index: 100;
+            text-align: center;
+            border: 2px solid #fff;
+        }
+
+        #notification.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Оң жақ бүйірдегі тарих (History) панелі */
+        #history-panel {
+            position: absolute;
+            right: 15px;
+            top: 90px;
+            width: 160px;
+            max-height: 50%;
+            background: rgba(15, 42, 74, 0.85);
+            border: 2px solid var(--primary);
+            border-radius: 10px;
+            padding: 10px;
+            color: #fff;
+            overflow-y: auto;
+            z-index: 5;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        #history-panel h3 {
+            font-size: 0.9rem;
+            text-align: center;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--primary);
+            padding-bottom: 4px;
+            color: var(--primary);
+            text-transform: uppercase;
+        }
+
+        .history-item {
+            font-size: 0.8rem;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+        }
+        .history-item .p1 { color: #5cb85c; }
+        .history-item .p2 { color: #0275d8; }
+
+        /* Модальді терезе (Ойын аяқталуы және бастапқы мәзір) */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(7, 20, 36, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+
+        .modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: var(--bg-light);
+            border: 5px solid var(--primary);
+            border-radius: 20px;
+            padding: 40px;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            transform: scale(0.8);
+            transition: transform 0.4s ease;
+            position: relative;
+        }
+
+        .modal.active .modal-content {
+            transform: scale(1);
+        }
+
+        /* Қазақы ою мотивтері модаль ішінде */
+        .modal-content::before {
+            content: "";
+            position: absolute;
+            top: 10px; left: 10px; right: 10px; bottom: 10px;
+            border: 1px solid rgba(205, 162, 80, 0.3);
+            pointer-events: none;
+            border-radius: 12px;
+        }
+
+        h2 {
+            color: var(--secondary);
+            font-size: 2.2rem;
+            margin-bottom: 20px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .results-box {
+            background: rgba(15, 42, 74, 0.05);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border: 1px dashed var(--primary);
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            font-size: 1.1rem;
+        }
+
+        .result-row .val {
+            font-weight: bold;
+            color: var(--secondary);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(205, 162, 80, 0.4);
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(205, 162, 80, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Рекорд көрсеткіші */
+        .highscore-badge {
+            margin-top: 15px;
+            font-size: 0.95rem;
+            color: #666;
+        }
+        .highscore-badge span {
+            color: var(--primary-dark);
+            font-weight: bold;
+        }
+
+        /* Түсініктеме көмекшісі */
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            max-width: 250px;
+            line-height: 1.4;
+        }
+
+        /* Асық түрлерінің белгішелері анықтамасы */
+        .legend {
+            position: absolute;
+            left: 15px;
+            top: 90px;
+            background: rgba(15, 42, 74, 0.85);
+            border: 2px solid var(--primary);
+            border-radius: 10px;
+            padding: 10px;
+            color: #fff;
+            font-size: 0.8rem;
+            z-index: 5;
+        }
+        .legend-title {
+            color: var(--primary);
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-align: center;
+            border-bottom: 1px solid var(--primary);
+            padding-bottom: 2px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 4px 0;
+        }
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        /* Экран бейімділігі (Responsive) */
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                gap: 8px;
+                padding: 8px;
+            }
+            .scores-wrapper {
+                width: 100%;
+                justify-content: space-around;
+            }
+            #history-panel, .legend {
+                display: none; /* Мобильді режимде экранды толтырмау үшін жасырамыз */
+            }
+            h2 { font-size: 1.6rem; }
+            .modal-content { padding: 25px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <header>
+            <div id="current-turn" class="player-turn">Ойыншы 1 кезегі</div>
+
+            <div class="scores-wrapper">
+                <div class="score-box">Ойыншы 1: <span id="p1-score-view">0</span></div>
+                <div class="score-box">Ойыншы 2: <span id="p2-score-view">0</span></div>
+            </div>
+
+            <div class="game-stats">
+                <div class="stat-item">Асықтар: <span id="remaining-count">10</span></div>
+                <div class="stat-item">Рекорд: <span id="highscore-view">0</span></div>
+            </div>
+        </header>
+
+        <div class="legend">
+            <div class="legend-title">Ұпайлар</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#ffd700"></span> Алшы (+4)</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#00e5ff"></span> Тәйке (+3)</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#ff6b6b"></span> Бүк (+2)</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#cc66ff"></span> Шік (+1)</div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="history-panel">
+            <h3>Түсу Тарихы</h3>
+            <div id="history-list"></div>
+        </div>
+
+        <div id="power-indicator">Күші: 0%</div>
+
+        <div id="notification">Алшы түсті! +4 ұпай</div>
+
+        <div class="controls-hint">Сақаны (астыңғы үлкен көк шеңбер) тышқанмен немесе саусақпен артқа тартып, бағыттап жіберіңіз.</div>
+    </div>
+
+    <div id="game-modal" class="modal active">
+        <div class="modal-content">
+            <h2 id="modal-title">Асық Ату</h2>
+            <p style="margin-bottom: 20px; color: #555;" id="modal-desc">Қазақтың ұлттық физикалық симуляцияланған үстел ойыны. Сақаны тартып атыңыз!</p>
+
+            <div class="results-box" id="modal-results" style="display: none;">
+                <div class="result-row"><span>Ойыншы 1 ұпайы:</span> <span class="val" id="res-p1">0</span></div>
+                <div class="result-row"><span>Ойыншы 2 ұпайы:</span> <span class="val" id="res-p2">0</span></div>
+                <div class="result-row" style="border-top: 1px solid #ccc; padding-top: 10px; font-weight: bold;">
+                    <span>Жеңімпаз:</span> <span class="val" id="res-winner" style="color: #aa8130;">-</span>
+                </div>
+            </div>
+
+            <button id="start-btn" class="btn">Ойынды Бастау</button>
+
+            <div class="highscore-badge">Ең үздік рекорд: <span id="modal-highscore">0</span></div>
+        </div>
+    </div>
+
+    <script>
+        // --- ДЫБЫС ЖҮЙЕСІ (Web Audio API сыртқы файлсыз дыбыс шығару) ---
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioCtx();
+        }
+
+        // Алшы түскенде немесе соқтығыс кезінде ойналатын дыбыс
+        function playTone(freq, type, duration) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) { console.log("Audio error", e); }
+        }
+
+        function playAlshySound() {
+            // Сәтті алшы түскендегі әдемі қос дыбыс
+            playTone(523.25, 'sine', 0.15); // C5
+            setTimeout(() => playTone(659.25, 'sine', 0.3), 100); // E5
+        }
+
+        function playHitSound() {
+            // Соқтығыс дыбысы (тық еткен дыбыс)
+            playTone(150, 'triangle', 0.05);
+        }
+
+
+        // --- ОЙЫН ОРТАСЫ ЖӘНЕ АЙНЫМАЛЫЛАР ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Ойын күйі
+        let state = {
+            p1Score: 0,
+            p2Score: 0,
+            currentPlayer: 1, // 1 немесе 2
+            remainingAsyks: 10,
+            highScore: parseInt(localStorage.getItem('asyk_highscore')) || 0,
+            isAiming: false,
+            gameActive: false
+        };
+
+        // Физикалық тұрақтылар
+        const FRICTION = 0.982; // Үйкеліс коэффициенті (әр кадр сайын жылдамдықты азайтады)
+        const MIN_SPEED = 0.1;  // Тоқтады деп есептеуге болатын ең төменгі жылдамдық
+
+        let asyks = [];
+        let sakha = null;
+
+        // Сақаны тарту (Drag) позициялары
+        let dragStart = { x: 0, y: 0 };
+        let dragCurrent = { x: 0, y: 0 };
+
+        // Экран өлшемін реттеу
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            if(!state.gameActive) {
+                initGameObjects();
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+
+        // --- КЛАССТАР (Объектілер дизайны) ---
+
+        // Асық класы
+        class Asyk {
+            constructor(x, y, radius, isSakha = false) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.isSakha = isSakha;
+
+                this.vx = 0;
+                this.vy = 0;
+                this.mass = isSakha ? 2.5 : 1.5; // Сақа салмақтырақ болады
+
+                this.isMoving = false;
+                this.status = null; // Алшы, Тәйке, Бүк, Шік
+                this.color = isSakha ? '#2b6cb0' : '#e2e8f0';
+                this.rolledThisTurn = false; // Осы атуда нәтиже анықталды ма
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = 'rgba(0,0,0,0.3)';
+
+                if (this.isSakha) {
+                    // Сақа дизайны - Үлкенірек, оюлы көк тас тәрізді
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#1e40af';
+                    ctx.fill();
+                    ctx.strokeStyle = varColor('--primary');
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+
+                    // Ортасындағы кішкентай алтын нүкте
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius * 0.4, 0, Math.PI * 2);
+                    ctx.fillStyle = varColor('--gold');
+                    ctx.fill();
+                } else {
+                    // Кәдімгі асық дизайны
+                    ctx.beginPath();
+                    // Асық формасына жақындату үшін сопақшалау жасаймыз
+                    ctx.ellipse(this.x, this.y, this.radius * 1.2, this.radius, this.vx * 0.05, 0, Math.PI * 2);
+
+                    // Түсі мәртебесіне байланысты өзгереді
+                    let baseColor = '#f3f4f6';
+                    if (this.status === 'Алшы') baseColor = varColor('--gold');
+                    if (this.status === 'Тәйке') baseColor = '#00e5ff';
+                    if (this.status === 'Бүк') baseColor = '#ff6b6b';
+                    if (this.status === 'Шік') baseColor = '#cc66ff';
+
+                    ctx.fillStyle = baseColor;
+                    ctx.fill();
+                    ctx.strokeStyle = '#9ca3af';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // Асықтың ішкі сызықтары (Ортаңғы қыртысы)
+                    ctx.beginPath();
+                    ctx.moveTo(this.x - this.radius * 0.5, this.y);
+                    ctx.quadraticCurveTo(this.x, this.y - this.radius * 0.3, this.x + this.radius * 0.5, this.y);
+                    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+                    ctx.stroke();
+
+                    // Егер мәртебесі анықталған болса, бас әрпін жазу
+                    if (this.status) {
+                        ctx.fillStyle = '#000';
+                        ctx.font = 'bold 11px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(this.status[0], this.x, this.y + 1);
+                    }
+                }
+                ctx.restore();
+            }
+
+            update() {
+                // Инерция мен үйкеліс қолдану
+                this.x += this.vx;
+                this.y += this.vy;
+
+                this.vx *= FRICTION;
+                this.vy *= FRICTION;
+
+                // Тоқтау шегін тексеру
+                if (Math.abs(this.vx) < MIN_SPEED) this.vx = 0;
+                if (Math.abs(this.vy) < MIN_SPEED) this.vy = 0;
+
+                this.isMoving = (this.vx !== 0 || this.vy !== 0);
+
+                // Экран шекараларынан серпілу (Шекаралық физика)
+                if (this.x - this.radius < 0) { this.x = this.radius; this.vx *= -0.8; }
+                if (this.x + this.radius > canvas.width) { this.x = canvas.width - this.radius; this.vx *= -0.8; }
+                if (this.y - this.radius < 0) { this.y = this.radius; this.vy *= -0.8; }
+                if (this.y + this.radius > canvas.height) { this.y = canvas.height - this.radius; this.vy *= -0.8; }
+            }
+        }
+
+        // CSS айнымалыларын JS-те оқуға көмекші функция
+        function varColor(name) {
+            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+
+
+        // --- ОЙЫНДЫ БАСТАУ ЖӘНЕ ҚАЛПЫНА КЕЛТІРУ ---
+        function initGameObjects() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if(w === 0 || h === 0) return;
+
+            asyks = [];
+            state.remainingAsyks = 10;
+
+            // Орташа радиус экран өлшеміне байланысты болады
+            const asykRadius = Math.min(w, h) * 0.025 + 5;
+
+            // 1. Асықтарды алаң ортасына «Тігу» (Ортада тізбек құрып орналастыру)
+            const centerX = w / 2;
+            const centerY = h * 0.45; // Экранның ортасынан сәл жоғары
+
+            for (let i = 0; i < 10; i++) {
+                // Бір сызықтың бойына немесе шеңберге жақын жинақы орналастыру
+                let offsetX = (i - 4.5) * (asykRadius * 2.3);
+                let offsetY = (Math.sin(i) * 10); // Аздап шынайылық үшін бейберекеттік
+                asyks.push(new Asyk(centerX + offsetX, centerY + offsetY, asykRadius));
+            }
+
+            // 2. Сақаны төменгі орталық позицияға қою
+            sakha = new Asyk(centerX, h * 0.85, asykRadius * 1.3, true);
+
+            updateUI();
+        }
+
+        // Интерфейсті жаңарту
+        function updateUI() {
+            document.getElementById('p1-score-view').innerText = state.p1Score;
+            document.getElementById('p2-score-view').innerText = state.p2Score;
+            document.getElementById('remaining-count').innerText = state.remainingAsyks;
+            document.getElementById('highscore-view').innerText = state.highScore;
+            document.getElementById('modal-highscore').innerText = state.highScore;
+            document.getElementById('current-turn').innerText = `Ойыншы ${state.currentPlayer} кезегі`;
+
+            // Белсенді ойыншының түсін ерекшелеу
+            if(state.currentPlayer === 1) {
+                document.getElementById('current-turn').style.borderColor = '#5cb85c';
+            } else {
+                document.getElementById('current-turn').style.borderColor = '#0275d8';
+            }
+        }
+
+        // Кездейсоқ асық күйін анықтау (Алшы, Тәйке, Бүк, Шік)
+        function rollAsyk() {
+            const rand = Math.random();
+            if (rand < 0.15) return { status: 'Алшы', score: 4 };   // 15% ықтималдылық
+            if (rand < 0.35) return { status: 'Тәйке', score: 3 };   // 20% ықтималдылық
+            if (rand < 0.65) return { status: 'Бүк', score: 2 };     // 30% ықтималдылық
+            return { status: 'Шік', score: 1 };                      // 35% ықтималдылық
+        }
+
+        // Экранға хабарлама шығару
+        function showNotification(text) {
+            const notif = document.getElementById('notification');
+            notif.innerText = text;
+            notif.classList.add('show');
+            setTimeout(() => {
+                notif.classList.remove('show');
+            }, 2500);
+        }
+
+        // Тарихқа жазу
+        function addToHistory(player, status, score) {
+            const list = document.getElementById('history-list');
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.innerHTML = `<span class="p${player}">Ойшы ${player}</span> <span>${status} (+${score})</span>`;
+            list.insertBefore(item, list.firstChild);
+        }
+
+
+        // --- ФИЗИКАЛЫҚ ЕКІ ӨЛШЕМДІ СОҚТЫҒЫСУ (2D ELASTIC COLLISION) ---
+        function handleCollisions() {
+            let allObjects = [sakha, ...asyks];
+
+            for (let i = 0; i < allObjects.length; i++) {
+                for (let j = i + 1; j < allObjects.length; j++) {
+                    let o1 = allObjects[i];
+                    let o2 = allObjects[j];
+
+                    // Арақашықтық квадраты арқылы тексеру (Жылдамдық үшін)
+                    let dx = o2.x - o1.x;
+                    let dy = o2.y - o1.y;
+                    let distance = Math.sqrt(dx * dx + dy * dy);
+                    let minDist = o1.radius + o2.radius;
+
+                    if (distance < minDist) {
+                        // Серпінді соқтығыс физикасы
+                        playHitSound();
+
+                        // Объектілер бірінің ішіне кіріп кетпеуі үшін ығыстыру
+                        let overlap = minDist - distance;
+                        let nx = dx / distance;
+                        let ny = dy / distance;
+
+                        o1.x -= nx * overlap * 0.5;
+                        o1.y -= ny * overlap * 0.5;
+                        o2.x += nx * overlap * 0.5;
+                        o2.y += ny * overlap * 0.5;
+
+                        // Векторлық проекцияларды есептеу (Нормаль және тангенциаль)
+                        let kx = o1.vx - o2.vx;
+                        let ky = o1.vy - o2.vy;
+                        let p = 2 * (nx * kx + ny * ky) / (o1.mass + o2.mass);
+
+                        // Жаңа жылдамдықтар
+                        o1.vx -= p * o2.mass * nx;
+                        o1.vy -= p * o2.mass * ny;
+                        o2.vx += p * o1.mass * nx;
+                        o2.vy += p * o1.mass * ny;
+
+                        // Егер кәдімгі асыққа сақа немесе басқа белсенді асық тисе, оның күйін өзгерту мүмкіндігін ашу
+                        if (!o1.isSakha && !o1.rolledThisTurn && Math.sqrt(o1.vx*o1.vx + o1.vy*o1.vy) > 1) {
+                            o1.rolledThisTurn = true;
+                        }
+                        if (!o2.isSakha && !o2.rolledThisTurn && Math.sqrt(o2.vx*o2.vx + o2.vy*o2.vy) > 1) {
+                            o2.rolledThisTurn = true;
+                        }
+                    }
+                }
+            }
+        }
+
+
+        // --- БАСТЫ АНИМАЦИЯЛЫҚ ЦИКЛ (GAME LOOP) ---
+        let wasMovingLastFrame = false;
+
+        function gameLoop() {
+            // Алаңды тазалау
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Көрнекілік үшін орталық сызық (Шеңбер / Көн) салу
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height * 0.45, Math.min(canvas.width, canvas.height) * 0.35, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(205, 162, 80, 0.15)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // Көзбен бағыттау сызығы (Ату сәтінде)
+            if (state.isAiming && sakha) {
+                ctx.beginPath();
+                ctx.moveTo(sakha.x, sakha.y);
+                // Сақа бағытына қарама-қарсы бағытты көрсету (Тартылған резеңке принципі)
+                let targetX = sakha.x + (dragStart.x - dragCurrent.x);
+                let targetY = sakha.y + (dragStart.y - dragCurrent.y);
+
+                ctx.lineTo(targetX, targetY);
+                ctx.strokeStyle = varColor('--gold');
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.setLineDash([]); // Қалпына келтіру
+
+                // Тарту нүктесіндегі шеңбер
+                ctx.beginPath();
+                ctx.arc(dragCurrent.x - (dragStart.x - sakha.x), dragCurrent.y - (dragStart.y - sakha.y), 8, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,215,0,0.6)';
+                ctx.fill();
+            }
+
+            // Барлық объектілерді жаңарту және салу
+            let elements = [sakha, ...asyks];
+            let dynamicMoving = false;
+
+            elements.forEach(obj => {
+                if (obj) {
+                    obj.update();
+                    obj.draw();
+                    if (obj.isMoving) dynamicMoving = true;
+                }
+            });
+
+            // Физикалық соқтығысуларды өңдеу
+            handleCollisions();
+
+            // Қозғалыс аяқталған сәтті анықтау
+            if (wasMovingLastFrame && !dynamicMoving) {
+                checkTurnResults();
+            }
+            wasMovingLastFrame = dynamicMoving;
+
+            requestAnimationFrame(gameLoop);
+        }
+
+
+        // --- АТУДАН КЕЙІНГІ НӘТИЖЕНІ ЕСЕПТЕУ ---
+        function checkTurnResults() {
+            let turnTotalScore = 0;
+            let rolledDescriptions = [];
+
+            asyks.forEach(asyk => {
+                // Егер асық осы айналымда қозғалған болса, оның жаңа бетін анықтаймыз
+                if (asyk.rolledThisTurn) {
+                    asyk.rolledThisTurn = false;
+                    const result = rollAsyk();
+                    asyk.status = result.status;
+                    turnTotalScore += result.score;
+                    rolledDescriptions.push(result.status);
+
+                    if(result.status === 'Алшы') {
+                        playAlshySound();
+                    }
+                }
+            });
+
+            if (turnTotalScore > 0) {
+                // Ұпайды ағымдағы ойыншыға жазу
+                if (state.currentPlayer === 1) state.p1Score += turnTotalScore;
+                else state.p2Score += turnTotalScore;
+
+                // Ең жоғарғы ұпай рекордын тексеру
+                let maxCurrent = Math.max(state.p1Score, state.p2Score);
+                if (maxCurrent > state.highScore) {
+                    state.highScore = maxCurrent;
+                    localStorage.setItem('asyk_highscore', state.highScore);
+                }
+
+                // Хабарлама мәтіні
+                let descText = rolledDescriptions.join(', ');
+                showNotification(`Сәтті ату! +${turnTotalScore} ұпай (${descText})`);
+                addToHistory(state.currentPlayer, descText, turnTotalScore);
+            } else {
+                showNotification("Мүлт кеттіңіз! Асықтарға тимеді.");
+            }
+
+            // Сақаны орнына қайтару
+            sakha.vx = 0; sakha.vy = 0;
+            sakha.x = canvas.width / 2;
+            sakha.y = canvas.height * 0.85;
+
+            // Ойынның аяқталу шартын тексеру (барлық асықтар кемінде 1 рет атылып, белгілі болса немесе шектен шықса)
+            // Жеңілдетілген нұсқа: Егер барлық асықтың күйі анықталса ойын бітеді
+            let unrolled = asyks.filter(a => a.status === null).length;
+            state.remainingAsyks = unrolled;
+
+            if (unrolled === 0) {
+                endGame();
+            } else {
+                // Кезекті ауыстыру
+                state.currentPlayer = state.currentPlayer === 1 ? 2 : 1;
+            }
+
+            updateUI();
+        }
+
+        // Ойынның аяқталуы
+        function endGame() {
+            state.gameActive = false;
+            document.getElementById('modal-title').innerText = "Ойын Аяқталды!";
+            document.getElementById('modal-desc').style.display = 'none';
+
+            document.getElementById('res-p1').innerText = state.p1Score;
+            document.getElementById('res-p2').innerText = state.p2Score;
+
+            let winnerText = "";
+            if(state.p1Score > state.p2Score) winnerText = "Ойыншы 1 жеңді! 🏆";
+            else if(state.p2Score > state.p1Score) winnerText = "Ойыншы 2 жеңді! 🏆";
+            else winnerText = "Тең түстіңіздер! 🤝";
+
+            document.getElementById('res-winner').innerText = winnerText;
+            document.getElementById('modal-results').style.display = 'block';
+            document.getElementById('start-btn').innerText = "Қайта Бастау";
+
+            document.getElementById('game-modal').classList.add('active');
+        }
+
+
+        // --- СЕНСОРЛЫҚ ПЕН ТЫШҚАН БАСҚАРУЫ (TOUCH & MOUSE EVENTS) ---
+
+        function getEventPos(e) {
+            let rect = canvas.getBoundingClientRect();
+            let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handleStart(e) {
+            if(!state.gameActive) return;
+            // Егер объектілер әлі қозғалып жатса, атуға рұқсат бермейміз
+            let elements = [sakha, ...asyks];
+            if(elements.some(o => o.isMoving)) return;
+
+            let pos = getEventPos(e);
+
+            // Сақаның үстінен басылғанын тексеру
+            let dx = pos.x - sakha.x;
+            let dy = pos.y - sakha.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist < sakha.radius * 2) { // Басу аймағын ыңғайлылық үшін сәл үлкейттік
+                state.isAiming = true;
+                dragStart = pos;
+                dragCurrent = pos;
+
+                let powerInd = document.getElementById('power-indicator');
+                powerInd.style.opacity = '1';
+                powerInd.innerText = "Күші: 0%";
+            }
+        }
+
+        function handleMove(e) {
+            if (!state.isAiming) return;
+            dragCurrent = getEventPos(e);
+
+            // Тарту қашықтығын есептеу (Күш деңгейі)
+            let dx = dragStart.x - dragCurrent.x;
+            let dy = dragStart.y - dragCurrent.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+
+            let powerPercent = Math.min(Math.round((dist / 150) * 100), 100);
+            document.getElementById('power-indicator').innerText = `Күші: ${powerPercent}%`;
+        }
+
+        function handleEnd(e) {
+            if (!state.isAiming) return;
+            state.isAiming = false;
+            document.getElementById('power-indicator').style.opacity = '0';
+
+            let dx = dragStart.x - dragCurrent.x;
+            let dy = dragStart.y - dragCurrent.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist > 10) {
+                // Күш шектегіші мен импульс беру
+                let powerFactor = Math.min(dist * 0.18, 32); // Максималды жылдамдық шегі
+                let angle = Math.atan2(dy, dx);
+
+                // Сақаға жылдамдық беру (Тартылған бағытқа қарсы серпіледі)
+                sakha.vx = Math.cos(angle) * powerFactor;
+                sakha.vy = Math.sin(angle) * powerFactor;
+
+                initAudio(); // Аудио контексті белсендіру (Браузер талабы)
+            }
+        }
+
+        // Тышқан оқиғалары
+        canvas.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+
+        // Сенсорлық (Мобильді) оқиғалар
+        canvas.addEventListener('touchstart', (e) => { handleStart(e); e.preventDefault(); }, {passive: false});
+        canvas.addEventListener('touchmove', (e) => { handleMove(e); e.preventDefault(); }, {passive: false});
+        canvas.addEventListener('touchend', (e) => { handleEnd(e); e.preventDefault(); }, {passive: false});
+
+
+        // --- МОДАЛЬДІ БАСҚАРУ ЖӘНЕ ОЙЫНДЫ ІСКЕ ҚОСУ ---
+        document.getElementById('start-btn').addEventListener('click', () => {
+            document.getElementById('game-modal').classList.remove('active');
+
+            // Ұпайларды нөлдеу
+            state.p1Score = 0;
+            state.p2Score = 0;
+            state.currentPlayer = 1;
+            state.gameActive = true;
+
+            document.getElementById('history-list').innerHTML = ""; // Тарихты тазалау
+
+            // Объектілерді құру және экранды дайындау
+            resizeCanvas();
+            initGameObjects();
+        });
+
+        // Алғашқы іске қосу
+        resizeCanvas();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
